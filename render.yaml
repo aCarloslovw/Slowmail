@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: slowmail
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22
+      - key: NODE_ENV
+        value: production
+      # Os valores abaixo você preenche no painel do Render (ficam fora do GitHub):
+      - key: DATABASE_URL
+        sync: false
+      - key: PASSWORD_CARLOS
+        sync: false
+      - key: PASSWORD_AMIGA
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT
+        sync: false
