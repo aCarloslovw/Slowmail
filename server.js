@@ -31,9 +31,10 @@ const CRON_SECRET = process.env.CRON_SECRET || '';
 
 const USERS = {
   Carlos: process.env.PASSWORD_CARLOS || 'carta123',
-  Amiga: process.env.PASSWORD_AMIGA || 'carta456',
+  // PASSWORD_AMIGA é o nome antigo da variável: continua sendo aceito para não quebrar quem já publicou.
+  Isabela: process.env.PASSWORD_ISABELA || process.env.PASSWORD_AMIGA || 'carta456',
 };
-const otherOf = (u) => (u === 'Carlos' ? 'Amiga' : 'Carlos');
+const otherOf = (u) => (u === 'Carlos' ? 'Isabela' : 'Carlos');
 
 if (!process.env.DATABASE_URL) {
   console.error('❌ Defina DATABASE_URL (string de conexão do Supabase). Veja o README.');
@@ -276,7 +277,7 @@ app.post('/api/letters', auth, express.json({ limit: '15mb' }), wrap(async (req,
 
 app.use(express.json({ limit: '50kb' }));
 
-// Login: { user: "Carlos" | "Amiga", password }
+// Login: { user: "Carlos" | "Isabela", password }
 app.post('/api/login', loginLimiter, (req, res) => {
   const { user, password } = req.body || {};
   if (!USERS[user] || typeof password !== 'string' || !safeEqual(password, USERS[user])) {

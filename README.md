@@ -1,6 +1,6 @@
 # 💌 Slowmail privado (v2)
 
-Cartas digitais lentas para duas pessoas (Carlos e Amiga). Cada carta demora um tempo aleatório (padrão: 1 a 3 dias) para chegar. Agora com **fotos**, **banco de dados permanente** e **PWA com avisos** ("Chegou uma carta!").
+Cartas digitais lentas para duas pessoas (Carlos e Isabela). Cada carta demora um tempo aleatório (padrão: 1 a 3 dias) para chegar. Agora com **fotos**, **banco de dados permanente** e **PWA com avisos** ("Chegou uma carta!").
 
 ## O que mudou na v2
 
@@ -43,7 +43,7 @@ Crie um repositório e envie a pasta (o `.gitignore` já exclui `.env` e `node_m
 | Variável | Valor |
 |---|---|
 | `DATABASE_URL` | string do Supabase (passo 1) |
-| `PASSWORD_CARLOS` / `PASSWORD_AMIGA` | senhas de vocês |
+| `PASSWORD_CARLOS` / `PASSWORD_ISABELA` | senhas de vocês (se você já tinha `PASSWORD_AMIGA`, ela continua valendo, mas prefira renomear) |
 | `SESSION_SECRET`, `CRON_SECRET` | gerados no passo 2 |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | gerados no passo 2 |
 | `VAPID_SUBJECT` | `mailto:seu-email@exemplo.com` |

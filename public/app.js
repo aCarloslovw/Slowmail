@@ -295,7 +295,7 @@ function renderCompose(stage, st) {
   const draftKey = `slowmail_draft_${me}`;   // rascunho do texto sobrevive se o app fechar
   const photos = [];                          // data URLs já comprimidas
 
-  const area = el('textarea', { attrs: { placeholder: `Querida(o) ${st.other}...`, maxlength: 10000 } });
+  const area = el('textarea', { attrs: { placeholder: `Quer${st.other === 'Isabela' ? 'ida' : 'ido'} ${st.other}...`, maxlength: 10000 } });
   area.value = store.get(draftKey) || '';
   area.addEventListener('input', () => store.set(draftKey, area.value));
 

@@ -11,8 +11,8 @@ module.exports = {
   SCHEMA: `
     CREATE TABLE IF NOT EXISTS letters (
       id          INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-      sender      TEXT        NOT NULL CHECK (sender   IN ('Carlos','Amiga')),
-      receiver    TEXT        NOT NULL CHECK (receiver IN ('Carlos','Amiga')),
+      sender      TEXT        NOT NULL CONSTRAINT letters_sender_check   CHECK (sender   IN ('Carlos','Isabela')),
+      receiver    TEXT        NOT NULL CONSTRAINT letters_receiver_check CHECK (receiver IN ('Carlos','Isabela')),
       content     TEXT        NOT NULL DEFAULT '',
       sent_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
       deliver_at  TIMESTAMPTZ NOT NULL,
@@ -34,12 +34,24 @@ module.exports = {
 
     CREATE TABLE IF NOT EXISTS push_subscriptions (
       id         INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-      username   TEXT        NOT NULL CHECK (username IN ('Carlos','Amiga')),
+      username   TEXT        NOT NULL CONSTRAINT push_subscriptions_username_check CHECK (username IN ('Carlos','Isabela')),
       endpoint   TEXT        NOT NULL UNIQUE,
       p256dh     TEXT        NOT NULL,
       auth       TEXT        NOT NULL,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+
+    -- Migração v2.1: "Amiga" passou a se chamar "Isabela". Em bancos antigos, troca as regras e
+    -- renomeia os dados (cartas e avisos); em bancos novos não muda nada. Seguro rodar sempre.
+    ALTER TABLE letters            DROP CONSTRAINT IF EXISTS letters_sender_check;
+    ALTER TABLE letters            DROP CONSTRAINT IF EXISTS letters_receiver_check;
+    ALTER TABLE push_subscriptions DROP CONSTRAINT IF EXISTS push_subscriptions_username_check;
+    UPDATE letters            SET sender   = 'Isabela' WHERE sender   = 'Amiga';
+    UPDATE letters            SET receiver = 'Isabela' WHERE receiver = 'Amiga';
+    UPDATE push_subscriptions SET username = 'Isabela' WHERE username = 'Amiga';
+    ALTER TABLE letters            ADD CONSTRAINT letters_sender_check   CHECK (sender   IN ('Carlos','Isabela'));
+    ALTER TABLE letters            ADD CONSTRAINT letters_receiver_check CHECK (receiver IN ('Carlos','Isabela'));
+    ALTER TABLE push_subscriptions ADD CONSTRAINT push_subscriptions_username_check CHECK (username IN ('Carlos','Isabela'));
 
     -- Segurança no Supabase: liga o RLS sem criar políticas. Assim a API pública do
     -- Supabase (chave "anon") não enxerga estas tabelas. O servidor conecta como dono

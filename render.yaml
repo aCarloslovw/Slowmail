@@ -16,7 +16,7 @@ services:
         sync: false
       - key: PASSWORD_CARLOS
         sync: false
-      - key: PASSWORD_AMIGA
+      - key: PASSWORD_ISABELA
         sync: false
       - key: SESSION_SECRET
         sync: false
