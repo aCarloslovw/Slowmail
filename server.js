@@ -26,6 +26,11 @@ const MAX_HOURS = parseFloat(process.env.MAX_HOURS ?? '72'); // espera máxima
 const MAX_CHARS = 10000;
 const MAX_IMAGES = 4;                       // fotos por carta
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;    // por foto (o front já comprime para ~300 KB)
+
+// Opções de personalização da carta. Mantenha em sincronia com public/app.js.
+const PAPERS = ['creme', 'rosa', 'azul', 'menta', 'sepia', 'lilas'];
+const INKS = ['caveat', 'dancing', 'indie', 'kalam', 'typewriter', 'classica'];
+const STAMPS = ['coracao', 'passaro', 'flor', 'estrela', 'lua', 'xicara'];
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // sessão de 30 dias
 const CRON_SECRET = process.env.CRON_SECRET || '';
 
@@ -202,6 +207,13 @@ function parseImage(dataUrl) {
   return { mime: m[1], data };
 }
 
+// Valida uma opção de personalização; se não veio, usa o padrão (nada de valores soltos no banco).
+function pick(value, list, fallback, errorMsg) {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (!list.includes(value)) throw badRequest(errorMsg);
+  return value;
+}
+
 const parseId = (v) => {
   const n = Number(v);
   return Number.isInteger(n) && n > 0 && n < 2147483647 ? n : null;
@@ -253,6 +265,9 @@ app.post('/api/letters', auth, express.json({ limit: '15mb' }), wrap(async (req,
   if (content.length > MAX_CHARS) throw badRequest(`Máximo de ${MAX_CHARS} caracteres.`);
   if (rawImages.length > MAX_IMAGES) throw badRequest(`Máximo de ${MAX_IMAGES} fotos por carta.`);
   const images = rawImages.map(parseImage);
+  const paper = pick(req.body?.paper, PAPERS, PAPERS[0], 'Papel inválido.');
+  const ink = pick(req.body?.ink, INKS, INKS[0], 'Letra inválida.');
+  const stamp = pick(req.body?.stamp, STAMPS, STAMPS[Math.floor(Math.random() * STAMPS.length)], 'Selo inválido.');
 
   // Espera aleatória entre MIN_HOURS e MAX_HOURS
   const hours = MIN_HOURS + Math.random() * Math.max(0, MAX_HOURS - MIN_HOURS);
@@ -260,13 +275,13 @@ app.post('/api/letters', auth, express.json({ limit: '15mb' }), wrap(async (req,
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const { rows: [letter] } = await client.query(Q.INSERT_LETTER, [req.user, otherOf(req.user), content, hours * 3600]);
+    const { rows: [letter] } = await client.query(Q.INSERT_LETTER, [req.user, otherOf(req.user), content, hours * 3600, paper, ink, stamp]);
     for (let i = 0; i < images.length; i++) {
       await client.query(Q.INSERT_IMAGE, [letter.id, i, images[i].mime, images[i].data]);
     }
     await client.query('COMMIT');
     // Não devolvemos o conteúdo
-    res.status(201).json({ id: letter.id, sent_at: letter.sent_at, deliver_at: letter.deliver_at });
+    res.status(201).json({ id: letter.id, sent_at: letter.sent_at, deliver_at: letter.deliver_at, stamp: letter.stamp });
   } catch (e) {
     await client.query('ROLLBACK').catch(() => {});
     throw e;

@@ -4,7 +4,7 @@
  *  2) recebe os avisos push ("Chegou uma carta!") mesmo com o app fechado.
  * Chamadas /api/* NUNCA passam pelo cache (cartas e fotos são privadas e sensíveis ao tempo).
  */
-const CACHE = 'slowmail-v2';
+const CACHE = 'slowmail-v3';
 const SHELL = ['/', '/style.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (event) => {

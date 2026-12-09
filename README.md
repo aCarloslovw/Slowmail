@@ -1,6 +1,19 @@
-# 💌 Slowmail privado (v2)
+# 💌 Slowmail privado (v2.2)
 
 Cartas digitais lentas para duas pessoas (Carlos e Isabela). Cada carta demora um tempo aleatório (padrão: 1 a 3 dias) para chegar. Agora com **fotos**, **banco de dados permanente** e **PWA com avisos** ("Chegou uma carta!").
+
+## Novidades da v2.2: selo, carimbo e papel de carta
+
+| Recurso | Como funciona |
+|---|---|
+| **Selo postal + carimbo** | Cada carta ganha um dos 6 selos (🤍 coração, 🕊 pássaro, 🌸 flor, ⭐ estrela, 🌙 lua, ☕ xícara), sorteado ao enviar. O envelope mostra o selo com serrilha e o carimbo dos Correios com a data de envio. |
+| **Lacre de cera** | Ao abrir, o envelope vira, o lacre racha em duas metades que caem, a aba abre e a carta desliza para fora. |
+| **Papel e letra por carta** | Quem escreve escolhe 1 entre **6 papéis** (creme, rosé, azul, menta, pergaminho, lilás) e 1 entre **6 letras** (manuscrita, cursiva, caderno, caneta, máquina, clássica). A prévia aparece no próprio campo de texto. A última escolha fica lembrada no aparelho. |
+| **Baú** | Cada carta antiga volta com o próprio papel, letra e selo. |
+
+**Atualização sem perder nada:** o servidor cria as colunas novas (`paper`, `ink`, `stamp`) sozinho ao iniciar. Cartas antigas viram papel creme, letra manuscrita e selo de coração. Não há nada para rodar à mão.
+
+Os tipos de papel, letra e selo ficam em listas no `server.js` e no `public/app.js`. Se quiser adicionar um, edite nos dois lugares.
 
 ## O que mudou na v2
 
@@ -81,7 +94,7 @@ Se o `npm` bloquear no PowerShell do Windows, use o **Prompt de Comando (CMD)** 
 
 ## Banco de dados
 Criado automaticamente (veja `sql.js`):
-- `letters`: `id`, `sender`, `receiver`, `content`, `sent_at`, `deliver_at`, `is_read`, `notified`
+- `letters`: `id`, `sender`, `receiver`, `content`, `sent_at`, `deliver_at`, `is_read`, `notified`, `paper`, `ink`, `stamp`
 - `letter_images`: `id`, `letter_id`, `position`, `mime`, `data` (bytea)
 - `push_subscriptions`: `id`, `username`, `endpoint`, `p256dh`, `auth`
 
@@ -92,7 +105,7 @@ O RLS vem ligado nas três tabelas (sem políticas), então a API pública do Su
 |---|---|---|
 | POST | `/api/login` | `{user, password}` → token |
 | GET | `/api/status` | `ready` / `transit` / `compose`, **sem `content`** |
-| POST | `/api/letters` | `{content, images:[dataURL…]}` → sorteia `deliver_at` |
+| POST | `/api/letters` | `{content, images:[dataURL…], paper?, ink?, stamp?}` → sorteia `deliver_at` (valores inválidos dão 400; omitidos usam o padrão, selo sorteado) |
 | GET | `/api/letters/:id` | texto + ids das fotos; **403** antes do prazo |
 | GET | `/api/letters/:id/images/:imageId` | foto; **403** antes do prazo ou antes de abrir o envelope |
 | GET | `/api/chest` | cartas entregues e abertas |

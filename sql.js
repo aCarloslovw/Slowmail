@@ -41,6 +41,12 @@ module.exports = {
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
 
+    -- v2.2: personalização da carta (papel, letra e selo). Seguro rodar sempre;
+    -- cartas antigas recebem os valores padrão.
+    ALTER TABLE letters ADD COLUMN IF NOT EXISTS paper TEXT NOT NULL DEFAULT 'creme';
+    ALTER TABLE letters ADD COLUMN IF NOT EXISTS ink   TEXT NOT NULL DEFAULT 'caveat';
+    ALTER TABLE letters ADD COLUMN IF NOT EXISTS stamp TEXT NOT NULL DEFAULT 'coracao';
+
     -- Migração v2.1: "Amiga" passou a se chamar "Isabela". Em bancos antigos, troca as regras e
     -- renomeia os dados (cartas e avisos); em bancos novos não muda nada. Seguro rodar sempre.
     ALTER TABLE letters            DROP CONSTRAINT IF EXISTS letters_sender_check;
@@ -65,11 +71,11 @@ module.exports = {
 
   // ── Tela principal (NUNCA seleciona `content`) ──
   READY: `
-    SELECT id, sender, sent_at, deliver_at FROM letters
+    SELECT id, sender, sent_at, deliver_at, stamp, paper FROM letters
     WHERE receiver = $1 AND is_read = false AND deliver_at <= now()
     ORDER BY deliver_at ASC LIMIT 1`,
   TRANSIT: `
-    SELECT sender, sent_at, deliver_at FROM letters
+    SELECT sender, sent_at, deliver_at, stamp FROM letters
     WHERE receiver = $1 AND deliver_at > now()
     ORDER BY deliver_at ASC LIMIT 1`,
   OUTGOING: `
@@ -79,16 +85,16 @@ module.exports = {
 
   // ── Envio ($4 = espera em segundos, sorteada pelo servidor) ──
   INSERT_LETTER: `
-    INSERT INTO letters (sender, receiver, content, sent_at, deliver_at)
-    VALUES ($1, $2, $3, now(), now() + make_interval(secs => $4::double precision))
-    RETURNING id, sent_at, deliver_at`,
+    INSERT INTO letters (sender, receiver, content, sent_at, deliver_at, paper, ink, stamp)
+    VALUES ($1, $2, $3, now(), now() + make_interval(secs => $4::double precision), $5, $6, $7)
+    RETURNING id, sent_at, deliver_at, stamp`,
   INSERT_IMAGE: `
     INSERT INTO letter_images (letter_id, position, mime, data)
     VALUES ($1, $2, $3, $4)`,
 
   // ── Leitura (o servidor confere `delivered` antes de devolver o texto) ──
   GET_LETTER: `
-    SELECT id, sender, receiver, content, sent_at, deliver_at, is_read,
+    SELECT id, sender, receiver, content, sent_at, deliver_at, is_read, paper, ink, stamp,
            (deliver_at <= now()) AS delivered
     FROM letters WHERE id = $1`,
   MARK_READ: `UPDATE letters SET is_read = true WHERE id = $1`,
@@ -101,7 +107,7 @@ module.exports = {
 
   // ── Baú: entregues; as que EU enviei + as que recebi e já abri ──
   CHEST: `
-    SELECT l.id, l.sender, l.receiver, l.content, l.sent_at, l.deliver_at,
+    SELECT l.id, l.sender, l.receiver, l.content, l.sent_at, l.deliver_at, l.paper, l.ink, l.stamp,
            COALESCE((SELECT json_agg(i.id ORDER BY i.position, i.id)
                      FROM letter_images i WHERE i.letter_id = l.id), '[]'::json) AS images
     FROM letters l

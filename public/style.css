@@ -61,7 +61,8 @@ input[type=password], textarea {
 input:focus, textarea:focus { outline: 2px solid rgba(166, 89, 61, .4); }
 
 textarea {
-  font-family: 'Caveat', cursive; font-size: 1.6rem; line-height: 1.7rem; min-height: 320px; resize: vertical;
+  font-family: var(--font, 'Caveat', cursive); font-size: var(--fsize, 1.6rem); font-style: var(--fstyle, normal);
+  line-height: 1.7rem; min-height: 320px; resize: vertical;
   background-image: repeating-linear-gradient(transparent, transparent 1.7rem, var(--line) 1.7rem, var(--line) calc(1.7rem + 1px));
   background-attachment: local;
 }
@@ -128,7 +129,8 @@ textarea {
 }
 .letter .meta { font-style: italic; color: var(--ink-soft); margin-bottom: 1rem; }
 .letter .body, .chest-body {
-  font-family: 'Caveat', cursive; font-size: 1.6rem; line-height: 1.7rem;
+  font-family: var(--font, 'Caveat', cursive); font-size: var(--fsize, 1.6rem); font-style: var(--fstyle, normal);
+  line-height: 1.7rem;
   white-space: pre-wrap; overflow-wrap: anywhere; margin: 0;
 }
 @keyframes unfold { from { opacity: 0; transform: translateY(20px) scale(.96); } to { opacity: 1; transform: none; } }
@@ -141,7 +143,7 @@ textarea {
 .chest-item summary::-webkit-details-marker { display: none; }
 .chest-item .who-line { font-weight: 600; }
 .chest-item .when { color: var(--ink-soft); font-style: italic; font-size: 1rem; }
-.chest-content { padding: .2rem 1.1rem 1.1rem; }
+.chest-content { padding: .2rem .8rem .8rem; }
 
 @media (max-width: 480px) {
   .envelope { width: 260px; }
@@ -185,3 +187,103 @@ textarea {
   animation: fade .4s ease both;
 }
 .banner .btn { background: #fff; color: var(--accent); }
+
+/* ═════════ v2.2 — papéis, letras, selo, carimbo e lacre ═════════ */
+
+/* Papéis: definem a cor da folha e a cor das linhas */
+.paper-creme { --sheet: #fffaf0; --rule: rgba(120, 90, 50, .22); }
+.paper-rosa  { --sheet: #fdeef1; --rule: rgba(190, 100, 120, .28); }
+.paper-azul  { --sheet: #edf4fc; --rule: rgba(80, 120, 180, .28); }
+.paper-menta { --sheet: #edf8ef; --rule: rgba(80, 150, 110, .28); }
+.paper-sepia { --sheet: #f1e0b8; --rule: rgba(140, 100, 40, .32); }
+.paper-lilas { --sheet: #f4eefb; --rule: rgba(130, 90, 180, .28); }
+.sheet {
+  background-color: var(--sheet, #fffaf0);
+  background-image: repeating-linear-gradient(transparent, transparent 1.7rem, var(--rule, var(--line)) 1.7rem, var(--rule, var(--line)) calc(1.7rem + 1px));
+}
+
+/* Letras */
+.ink-caveat     { --font: 'Caveat', cursive;                              --fsize: 1.6rem; }
+.ink-dancing    { --font: 'Dancing Script', cursive;                      --fsize: 1.5rem; }
+.ink-indie      { --font: 'Indie Flower', cursive;                        --fsize: 1.3rem; }
+.ink-kalam      { --font: 'Kalam', cursive;                               --fsize: 1.2rem; }
+.ink-typewriter { --font: 'Special Elite', 'Courier New', monospace;      --fsize: 1.05rem; }
+.ink-classica   { --font: 'Cormorant Garamond', Georgia, serif;           --fsize: 1.5rem; --fstyle: italic; }
+
+/* Seletor de personalização */
+.custom { margin-top: .8rem; border: 1px solid var(--line); border-radius: 5px; padding: .55rem .9rem .8rem; background: rgba(255, 255, 255, .3); }
+.custom summary { cursor: pointer; font-weight: 600; }
+.custom-label { margin: .8rem 0 .35rem; color: var(--ink-soft); font-size: 1rem; }
+.pick-row { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+.swatch { width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 2px solid rgba(90, 60, 30, .3); background: var(--sheet); cursor: pointer; }
+.ink-btn { min-width: 74px; padding: .25rem .5rem; text-align: center; cursor: pointer; border: 1px solid var(--line); border-radius: 5px; background: #fffaf0; color: var(--ink); }
+.ink-btn .aa { display: block; font-family: var(--font); font-style: var(--fstyle, normal); font-size: calc(var(--fsize) * 1.2); line-height: 1.3; }
+.ink-btn small { font-size: .75rem; color: var(--ink-soft); }
+.stamp-btn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 3px; }
+.swatch[aria-pressed="true"], .ink-btn[aria-pressed="true"], .stamp-btn[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Selo */
+.stamp-svg { display: inline-block; line-height: 0; filter: drop-shadow(0 1px 2px rgba(60, 40, 20, .35)); }
+.stamp-svg svg { display: block; }
+.letter { position: relative; }
+.letter-stamp { position: absolute; top: .8rem; right: .9rem; transform: rotate(4deg); }
+.letter .meta { padding-right: 3.4rem; }
+.chest-sheet { padding: 1rem 1rem 1.1rem; border-radius: 4px; border: 1px solid var(--line); }
+
+/* Envelope em duas faces: endereço (selo + carimbo) na frente, lacre e aba nas costas */
+.env-flipper { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .75s ease; }
+.envelope.flipped .env-flipper { transform: rotateY(180deg); }
+.env-side { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.env-rear { transform: rotateY(180deg); }
+.envelope.static { perspective: none; margin: .4rem auto 1.2rem; }
+
+.env-address {
+  border-radius: 4px; box-shadow: var(--shadow);
+  background: repeating-linear-gradient(135deg, #c8554a 0 12px, #f5ecd7 12px 24px, #3f6b9c 24px 36px, #f5ecd7 36px 48px);
+}
+.env-address::before { content: ''; position: absolute; inset: 8px; background: #ead7ab; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(150, 115, 60, .35); }
+.env-address > * { position: absolute; }
+.addr-from { left: 24px; top: 22px; font-style: italic; font-size: .95rem; color: var(--ink-soft); }
+.env-stamp { right: 26px; top: 22px; transform: rotate(2deg); }
+.env-mark { right: 16px; top: 36px; width: 150px; height: 70px; transform: rotate(-8deg); mix-blend-mode: multiply; pointer-events: none; }
+.env-mark svg { display: block; }
+.addr-to { left: 34px; bottom: 30px; display: flex; flex-direction: column; }
+.addr-to small { color: var(--ink-soft); font-style: italic; }
+.addr-to strong { font-family: 'Caveat', cursive; font-size: 1.9rem; font-weight: 600; line-height: 1.1; min-width: 140px; border-bottom: 1px solid rgba(90, 60, 30, .4); }
+.env-mark.stamping { animation: stampIn .55s .35s cubic-bezier(.2, 1.4, .4, 1) both; }
+@keyframes stampIn { from { opacity: 0; transform: rotate(-22deg) scale(1.9); } to { opacity: 1; transform: rotate(-8deg) scale(1); } }
+.floaty { display: inline-block; max-width: 100%; animation: floaty 3.6s ease-in-out infinite; }
+@keyframes floaty { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-8px) rotate(1deg); } }
+
+/* Papel que sai do envelope com a cor escolhida; saída um pouco mais ágil */
+.env-paper { transition: transform .8s ease .5s; }
+
+/* Lacre de cera: duas metades que se partem e caem */
+.env-seal { background: none; box-shadow: none; border-radius: 0; }
+.seal-l, .seal-r {
+  position: absolute; top: 0; width: 17px; height: 34px;
+  background: radial-gradient(circle at 35% 30%, #c4694a, var(--accent) 60%, #7d3a25);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .3);
+  transition: transform .65s cubic-bezier(.5, 0, .9, .5), opacity .65s;
+}
+.seal-l { left: 0; border-radius: 17px 0 0 17px; }
+.seal-r { right: 0; border-radius: 0 17px 17px 0; }
+.seal-mark { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255, 255, 255, .55); font-size: 15px; transition: opacity .2s; }
+.envelope.crack .env-seal { animation: wobble .3s ease; }
+.envelope.crack .seal-l { transform: translate(-14px, 70px) rotate(-40deg); opacity: 0; transition-delay: .25s; }
+.envelope.crack .seal-r { transform: translate(14px, 80px) rotate(40deg); opacity: 0; transition-delay: .25s; }
+.envelope.crack .seal-mark { opacity: 0; }
+@keyframes wobble { 0%, 100% { transform: translateX(-50%) rotate(0); } 25% { transform: translateX(-50%) rotate(-12deg); } 75% { transform: translateX(-50%) rotate(12deg); } }
+
+@media (max-width: 480px) {
+  .addr-from { left: 20px; }
+  .env-stamp { right: 20px; }
+  .env-mark { right: 8px; }
+  .addr-to { left: 26px; }
+}
+
+/* v2.2 polish: endereço alinhado à esquerda e selo de cera contínuo */
+.addr-to, .addr-from { text-align: left; }
+.seal-l, .seal-r { background-size: 34px 34px; background-repeat: no-repeat; }
+.seal-l { background-position: 0 0; }
+.seal-r { background-position: -17px 0; }

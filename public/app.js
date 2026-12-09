@@ -1,6 +1,7 @@
 /**
  * Slowmail — frontend (JS puro, PWA).
  * Todo texto vindo do servidor é inserido com textContent (sem risco de XSS).
+ * Os únicos innerHTML do app montam SVGs a partir de constantes e números (selo e carimbo).
  */
 const $ = (s) => document.querySelector(s);
 const MAX_IMAGES = 4;
@@ -18,6 +19,28 @@ let tick = null;          // intervalo da contagem regressiva
 let writeAnyway = false;  // deixa escrever mesmo com carta chegando
 let view = '';            // 'transit' | 'ready' | 'compose' | 'letter' | 'sent'
 let deferredInstall = null;
+
+// ───────── Opções de personalização (mantenha em sincronia com server.js) ─────────
+const PAPERS = [
+  { id: 'creme', name: 'Creme' }, { id: 'rosa', name: 'Rosé' }, { id: 'azul', name: 'Azul' },
+  { id: 'menta', name: 'Menta' }, { id: 'sepia', name: 'Pergaminho' }, { id: 'lilas', name: 'Lilás' },
+];
+const INKS = [
+  { id: 'caveat', name: 'Manuscrita' }, { id: 'dancing', name: 'Cursiva' }, { id: 'indie', name: 'Caderno' },
+  { id: 'kalam', name: 'Caneta' }, { id: 'typewriter', name: 'Máquina' }, { id: 'classica', name: 'Clássica' },
+];
+const STAMPS = [
+  { id: 'coracao', emoji: '❤️', color: '#c75b7a', name: 'Coração' },
+  { id: 'passaro', emoji: '🕊️', color: '#4f8fb5', name: 'Pássaro' },
+  { id: 'flor', emoji: '🌸', color: '#7fa06b', name: 'Flor' },
+  { id: 'estrela', emoji: '⭐', color: '#c99a2e', name: 'Estrela' },
+  { id: 'lua', emoji: '🌙', color: '#5b5f9e', name: 'Lua' },
+  { id: 'xicara', emoji: '☕', color: '#8a5a3c', name: 'Café' },
+];
+// Só aceitamos ids conhecidos (nunca viram classe CSS "crua" vinda do servidor).
+const safe = (list, id, fallback) => (list.some((x) => x.id === id) ? id : fallback);
+const stampOf = (id) => STAMPS.find((s) => s.id === id) || STAMPS[0];
+const MONTHS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
 
 // ───────── Helpers ─────────
 async function api(path, opts = {}) {
@@ -52,6 +75,83 @@ function fmtRemaining(ms) {
   const m = Math.floor((s % 3600) / 60), sec = s % 60;
   const p = (n) => String(n).padStart(2, '0');
   return (d ? `${d}d ` : '') + `${p(h)}h ${p(m)}min ${p(sec)}s`;
+}
+
+// ───────── Selo, carimbo postal e envelope ─────────
+let svgUid = 0;
+
+// Selo com borda serrilhada (furinhos feitos com máscara) e um desenho por tipo.
+function stampEl(id, { size = 56 } = {}) {
+  const s = stampOf(id);
+  const uid = `stm${++svgUid}`;
+  const holes = [];
+  for (let x = 4; x < 56; x += 6) holes.push([x, 0], [x, 68]);
+  for (let y = 4; y < 68; y += 6) holes.push([0, y], [56, y]);
+  const wrap = el('span', { cls: 'stamp-svg', attrs: { 'aria-hidden': 'true' } });
+  wrap.innerHTML =
+    `<svg viewBox="0 0 56 68" width="${size}" height="${Math.round((size * 68) / 56)}">` +
+    `<defs><mask id="${uid}"><rect width="56" height="68" fill="#fff"/>` +
+    holes.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#000"/>`).join('') +
+    `</mask></defs><g mask="url(#${uid})">` +
+    `<rect width="56" height="68" fill="#fffdf6"/>` +
+    `<rect x="5" y="5" width="46" height="58" fill="${s.color}"/>` +
+    `<rect x="7.5" y="7.5" width="41" height="53" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width=".8"/>` +
+    `<text x="28" y="40" text-anchor="middle" font-size="24">${s.emoji}</text>` +
+    `<text x="28" y="55" text-anchor="middle" font-size="5.2" fill="#fff" letter-spacing=".8" font-family="Georgia,serif">SLOWMAIL</text>` +
+    `</g></svg>`;
+  return wrap;
+}
+
+// Carimbo postal: círculo com a data do envio + linhas onduladas (cancelamento).
+function postmarkSvg(sentAtIso) {
+  const d = new Date(sentAtIso);
+  const day = String(d.getDate()).padStart(2, '0');
+  const mon = MONTHS[d.getMonth()] || '';
+  const year = d.getFullYear();
+  const uid = `pm${++svgUid}`;
+  const waves = [20, 30, 40, 50].map((y) => `<path d="M6 ${y} q6 -5 12 0 t12 0 t12 0 t12 0 t12 0"/>`).join('');
+  return (
+    `<svg viewBox="0 0 150 70" width="150" height="70" aria-hidden="true">` +
+    `<defs><path id="${uid}" d="M110 35 m-26.5 0 a26.5 26.5 0 1 1 53 0 a26.5 26.5 0 1 1 -53 0"/></defs>` +
+    `<g fill="none" stroke="#5a3d2b" stroke-width="1.5" opacity=".75">${waves}` +
+    `<circle cx="110" cy="35" r="31"/><circle cx="110" cy="35" r="22" stroke-width=".8"/></g>` +
+    `<text font-size="6.2" fill="#5a3d2b" opacity=".8" font-family="Georgia,serif">` +
+    `<textPath href="#${uid}" textLength="164" lengthAdjust="spacing">SLOWMAIL • CORREIO LENTO • </textPath></text>` +
+    `<g fill="#5a3d2b" opacity=".85" font-family="Georgia,serif" text-anchor="middle">` +
+    `<text x="110" y="34" font-size="8.5" font-weight="700">${day} ${mon}</text>` +
+    `<text x="110" y="44" font-size="8">${year}</text></g></svg>`
+  );
+}
+
+// Lado do endereço: "De", "Para", selo e carimbo postal.
+function addressSide({ from, to, stamp, sentAt, animate = false }) {
+  const mark = el('div', { cls: 'env-mark' + (animate ? ' stamping' : '') });
+  mark.innerHTML = postmarkSvg(sentAt);
+  return el('div', { cls: 'env-side env-address' },
+    el('div', { cls: 'addr-from', text: `De ${from}` }),
+    el('div', { cls: 'env-stamp' }, stampEl(stamp, { size: 56 })),
+    mark,
+    el('div', { cls: 'addr-to' }, el('small', { text: 'Para' }), el('strong', { text: to }))
+  );
+}
+
+// Envelope parado (só o lado do endereço): tela de espera e de "enviada".
+function staticEnvelope(opts) {
+  return el('div', { cls: 'envelope static' }, addressSide(opts));
+}
+
+// Envelope que vira: endereço na frente, lacre de cera + aba nas costas.
+function flipEnvelope({ from, to, stamp, sentAt, paper }) {
+  const seal = el('div', { cls: 'env-seal' },
+    el('span', { cls: 'seal-l' }), el('span', { cls: 'seal-r' }), el('span', { cls: 'seal-mark', text: '♥' }));
+  const rear = el('div', { cls: 'env-side env-rear' },
+    el('div', { cls: 'env-back' }),
+    el('div', { cls: `env-paper sheet paper-${safe(PAPERS, paper, 'creme')}` }),
+    el('div', { cls: 'env-front' }),
+    el('div', { cls: 'env-flap' }),
+    seal);
+  return el('div', { cls: 'envelope' },
+    el('div', { cls: 'env-flipper' }, addressSide({ from, to, stamp, sentAt }), rear));
 }
 
 // ───────── Fotos ─────────
@@ -214,7 +314,7 @@ function showArrivalBanner(st) {
   $('#stage').prepend(el('div', { cls: 'banner' }, el('span', { text: `💌 Chegou uma carta de ${st.ready.sender}!` }), open));
 }
 
-// ── Carta em trânsito: contagem regressiva ──
+// ── Carta em trânsito: envelope carimbado + contagem regressiva ──
 function renderTransit(stage, st) {
   view = 'transit';
   const offset = new Date(st.serverNow) - Date.now(); // corrige relógio do aparelho
@@ -224,8 +324,9 @@ function renderTransit(stage, st) {
   const writeBtn = el('button', { cls: 'btn ghost', text: 'Escrever uma carta enquanto espero' });
   writeBtn.onclick = () => { writeAnyway = true; renderStage(st); };
 
+  const envelope = staticEnvelope({ from: st.transit.sender, to: me, stamp: st.transit.stamp, sentAt: st.transit.sent_at });
   stage.append(el('div', { cls: 'wait' },
-    el('div', { cls: 'flyer', text: '💌' }),
+    el('div', { cls: 'floaty' }, envelope),
     el('h2', { text: `Sua carta de ${st.transit.sender} está a caminho!` }),
     el('p', { cls: 'note', text: 'Boas cartas atravessam o tempo devagar.' }),
     countdown,
@@ -242,34 +343,30 @@ function renderTransit(stage, st) {
   tick = setInterval(update, 1000);
 }
 
-// ── Carta entregue: envelope fechado ──
+// ── Carta entregue: envelope fechado → vira → lacre quebra → aba abre → carta sai ──
 function renderReady(stage, st) {
   view = 'ready';
-  const envelope = el('div', { cls: 'envelope' },
-    el('div', { cls: 'env-back' }),
-    el('div', { cls: 'env-paper' }),
-    el('div', { cls: 'env-front' }),
-    el('div', { cls: 'env-flap' }),
-    el('div', { cls: 'env-seal' })
-  );
+  const r = st.ready;
+  const envelope = flipEnvelope({ from: r.sender, to: me, stamp: r.stamp, sentAt: r.sent_at, paper: r.paper });
   const btn = el('button', { cls: 'btn', text: 'Abrir Envelope' });
-  const wrap = el('div', { cls: 'envelope-wrap' },
-    el('h2', { text: `Chegou uma carta de ${st.ready.sender}` }),
-    el('p', { cls: 'note', text: `Entregue em ${fmtDate(st.ready.deliver_at)}` }),
+  stage.append(el('div', { cls: 'envelope-wrap' },
+    el('h2', { text: `Chegou uma carta de ${r.sender}` }),
+    el('p', { cls: 'note', text: `Entregue em ${fmtDate(r.deliver_at)}` }),
     envelope, btn
-  );
-  stage.append(wrap);
+  ));
 
   btn.onclick = async () => {
     btn.disabled = true;
     try {
-      const letter = await api('/letters/' + st.ready.id); // só agora texto e fotos são liberados
-      envelope.classList.add('open');                       // anima aba + papel
-      setTimeout(() => envelope.classList.add('gone'), 1700);
+      const letter = await api('/letters/' + r.id);          // só agora texto e fotos são liberados
+      envelope.classList.add('flipped');                      // 1. vira o envelope
+      setTimeout(() => envelope.classList.add('crack'), 800);  // 2. o lacre de cera se parte
+      setTimeout(() => envelope.classList.add('open'), 1350);  // 3. a aba abre e a carta sai
+      setTimeout(() => envelope.classList.add('gone'), 2700);
       setTimeout(() => {
         stage.replaceChildren(buildLetter(letter));
         loadChest();
-      }, 2200);
+      }, 3300);
     } catch (err) {
       btn.disabled = false;
       alert(err.message);
@@ -277,11 +374,15 @@ function renderReady(stage, st) {
   };
 }
 
+// Classes de papel + letra (só ids conhecidos)
+const sheetClasses = (o) => `sheet paper-${safe(PAPERS, o.paper, 'creme')} ink-${safe(INKS, o.ink, 'caveat')}`;
+
 function buildLetter(l) {
   view = 'letter';
   const back = el('button', { cls: 'btn ghost', text: 'Escrever resposta' });
   back.onclick = () => { writeAnyway = false; refresh(); };
-  const paper = el('div', { cls: 'letter' },
+  const paper = el('div', { cls: `letter ${sheetClasses(l)}` },
+    el('div', { cls: 'letter-stamp' }, stampEl(l.stamp, { size: 44 })),
     el('div', { cls: 'meta', text: `De ${l.sender} · ${fmtDate(l.sent_at, false)}` })
   );
   if (l.content) paper.append(el('p', { cls: 'body', text: l.content }));
@@ -289,15 +390,60 @@ function buildLetter(l) {
   return el('div', {}, paper, back);
 }
 
-// ── Formulário de escrita (com fotos) ──
+// ── Formulário de escrita (fotos + papel, letra e selo) ──
+function loadPrefs() {
+  try { return JSON.parse(store.get(`slowmail_prefs_${me}`)) || null; } catch { return null; }
+}
+
+// Uma fileira de escolhas (papel, letra ou selo). `draw` monta o botão de cada opção.
+function chooserRow(items, current, onPick, draw) {
+  const row = el('div', { cls: 'pick-row' });
+  const buttons = items.map((it) => {
+    const b = draw(it);
+    b.type = 'button';
+    b.title = it.name;
+    b.setAttribute('aria-label', it.name);
+    b.onclick = () => { onPick(it.id); sync(it.id); };
+    row.append(b);
+    return [it.id, b];
+  });
+  const sync = (id) => buttons.forEach(([bid, b]) => b.setAttribute('aria-pressed', String(bid === id)));
+  sync(current);
+  return row;
+}
+
 function renderCompose(stage, st) {
   view = 'compose';
   const draftKey = `slowmail_draft_${me}`;   // rascunho do texto sobrevive se o app fechar
   const photos = [];                          // data URLs já comprimidas
+  const prefs = loadPrefs();
+  const choice = {
+    paper: safe(PAPERS, prefs && prefs.paper, 'creme'),
+    ink: safe(INKS, prefs && prefs.ink, 'caveat'),
+    stamp: STAMPS[Math.floor(Math.random() * STAMPS.length)].id,   // um selo diferente a cada carta
+  };
 
-  const area = el('textarea', { attrs: { placeholder: `Quer${st.other === 'Isabela' ? 'ida' : 'ido'} ${st.other}...`, maxlength: 10000 } });
+  const feminine = st.other === 'Isabela';
+  const area = el('textarea', { attrs: { placeholder: `Quer${feminine ? 'ida' : 'ido'} ${st.other}...`, maxlength: 10000 } });
   area.value = store.get(draftKey) || '';
   area.addEventListener('input', () => store.set(draftKey, area.value));
+  const applyChoice = () => { area.className = sheetClasses(choice); };   // pré-visualização ao vivo
+  applyChoice();
+
+  // Personalização
+  const paperRow = chooserRow(PAPERS, choice.paper, (id) => { choice.paper = id; applyChoice(); },
+    (p) => el('button', { cls: `swatch paper-${p.id}` }));
+  const inkRow = chooserRow(INKS, choice.ink, (id) => { choice.ink = id; applyChoice(); },
+    (i) => el('button', { cls: `ink-btn ink-${i.id}` }, el('span', { cls: 'aa', text: 'Aa' }), el('small', { text: i.name })));
+  const stampRow = chooserRow(STAMPS, choice.stamp, (id) => { choice.stamp = id; },
+    (s) => el('button', { cls: 'stamp-btn' }, stampEl(s.id, { size: 34 })));
+  const custom = el('details', { cls: 'custom' },
+    el('summary', { text: '🎨 Personalizar papel, letra e selo' }),
+    el('p', { cls: 'custom-label', text: 'Papel' }), paperRow,
+    el('p', { cls: 'custom-label', text: 'Letra' }), inkRow,
+    el('p', { cls: 'custom-label', text: 'Selo' }), stampRow
+  );
+  if (!prefs) custom.open = true;     // na primeira vez, já aberto para chamar atenção
 
   const err = el('p', { cls: 'error', attrs: { role: 'alert' } });
   const thumbs = el('div', { cls: 'thumbs' });
@@ -331,7 +477,7 @@ function renderCompose(stage, st) {
     redraw();
   });
 
-  const form = el('form', {}, area, el('div', { cls: 'attach-row' }, attach), thumbs, fileInput, send, err);
+  const form = el('form', {}, area, custom, el('div', { cls: 'attach-row' }, attach), thumbs, fileInput, send, err);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     err.textContent = '';
@@ -339,10 +485,14 @@ function renderCompose(stage, st) {
     send.disabled = true;
     send.textContent = 'Selando…';
     try {
-      const res = await api('/letters', { method: 'POST', body: JSON.stringify({ content: area.value, images: photos }) });
+      const res = await api('/letters', {
+        method: 'POST',
+        body: JSON.stringify({ content: area.value, images: photos, paper: choice.paper, ink: choice.ink, stamp: choice.stamp }),
+      });
       store.del(draftKey);
+      store.set(`slowmail_prefs_${me}`, JSON.stringify({ paper: choice.paper, ink: choice.ink }));
       writeAnyway = false;
-      renderSent(stage, st.other, res);
+      renderSent(stage, st.other, res, choice.stamp);
     } catch (ex) {
       err.textContent = ex.message;
       send.disabled = false;
@@ -357,13 +507,14 @@ function renderCompose(stage, st) {
   stage.append(form);
 }
 
-// ── Confirmação depois de enviar ──
-function renderSent(stage, other, res) {
+// ── Depois de enviar: o envelope recebe o carimbo postal ──
+function renderSent(stage, other, res, fallbackStamp) {
   view = 'sent';
   const again = el('button', { cls: 'btn ghost', text: 'Escrever outra carta' });
   again.onclick = () => refresh();
+  const envelope = staticEnvelope({ from: me, to: other, stamp: res.stamp || fallbackStamp, sentAt: res.sent_at, animate: true });
   stage.replaceChildren(el('div', { cls: 'wait' },
-    el('div', { cls: 'flyer', text: '📮' }),
+    el('div', { cls: 'floaty' }, envelope),
     el('h2', { text: `Sua carta está a caminho de ${other}!` }),
     el('p', { cls: 'eta', text: `Chegada estimada: ${fmtDate(res.deliver_at)}` }),
     again
@@ -383,11 +534,12 @@ async function loadChest() {
     letters.forEach((l) => {
       const who = l.sender === me ? `Você → ${l.receiver}` : `${l.sender} → você`;
       const count = (l.images || []).length;
-      const body = el('div', { cls: 'chest-content' });
-      if (l.content) body.append(el('p', { cls: 'chest-body', text: l.content }));
+      const sheet = el('div', { cls: `chest-sheet ${sheetClasses(l)}` });
+      if (l.content) sheet.append(el('p', { cls: 'chest-body', text: l.content }));
+      const body = el('div', { cls: 'chest-content' }, sheet);
       const item = el('details', { cls: 'chest-item' },
         el('summary', {},
-          el('span', { cls: 'who-line', text: count ? `${who}  📷${count}` : who }),
+          el('span', { cls: 'who-line', text: `${stampOf(l.stamp).emoji} ${who}${count ? `  📷${count}` : ''}` }),
           el('span', { cls: 'when', text: fmtDate(l.deliver_at, false) })
         ),
         body
@@ -395,7 +547,7 @@ async function loadChest() {
       if (count) {                       // fotos só são buscadas quando o item é aberto
         let loaded = false;
         item.addEventListener('toggle', () => {
-          if (item.open && !loaded) { loaded = true; body.append(gallery(l.id, l.images)); }
+          if (item.open && !loaded) { loaded = true; sheet.append(gallery(l.id, l.images)); }
         });
       }
       list.append(item);
